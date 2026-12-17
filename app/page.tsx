@@ -28,6 +28,14 @@ import {
 // the Nexus route (so a deployment without keys cannot error). Any value other
 // than "1" keeps the original local behavior byte-for-byte.
 const PUBLIC_DEMO = process.env.NEXT_PUBLIC_PUBLIC_DEMO === "1";
+const PUBLIC_DEMO_MESSAGES = [
+  "[10:03 AM] Alex: C01 change to XL, qty 4",
+  "[10:05 AM] Minji: C02 L로 변경",
+  "[10:07 AM] Chris: C03 두 장 추가",
+  "[10:11 AM] Minji: 민지 L로 변경",
+  "[10:14 AM] Pat: C07 M으로 변경",
+  "[10:16 AM] Dana: C09 add 1",
+].join("\n");
 const sample =
   "A01 민지 XL 한 장으로\n준호 두 장으로 부탁해요\n민지 L로 변경\n소라 하나 더 추가요\n지우 S로요";
 type Lang = "ko" | "en";
@@ -373,10 +381,10 @@ export default function Page() {
     if (!PUBLIC_DEMO) return;
     try {
       const rows = parseOrders(CHAOS_CSV);
-      const next = analyze(rows, CHAOS_MESSAGES);
+      const next = analyze(rows, PUBLIC_DEMO_MESSAGES);
       setOrders(rows);
       setFile("50-orders-chaos.csv");
-      setText(CHAOS_MESSAGES);
+      setText(PUBLIC_DEMO_MESSAGES);
       setChanges(next);
       setCompact(true);
     } catch (e) {
