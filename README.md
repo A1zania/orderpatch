@@ -13,10 +13,10 @@ OrderPatch turns unstructured conversations into reviewable, auditable data chan
 
 ```mermaid
 flowchart LR
-  A["Messy Group Chat + CSV"] --> B["Fireworks Nexus Auto\n(Freeform Intent Extraction)"]
-  B --> C["Deterministic Guardrails\n(Zod + Ambiguity/Cancel Holds)"]
-  C --> D["Human Review\n(Inline Disambiguation + Approve/Undo)"]
-  D --> E["Verified CSV + Audit Report\n(Extra Columns Preserved)"]
+  A["Messy Group Chat + CSV"] --> B["Fireworks Nexus Auto"]
+  B --> C["Deterministic Guardrails"]
+  C --> D["Human Review & Approve"]
+  D --> E["Verified CSV + Audit Report"]
 ```
 
 A group merchandise organizer can paste last-minute Korean or English messages, check each proposed size or quantity change, and export only the edits they approve. When two people share a name, an order ID can disambiguate them; a candidate button on the held card resolves the ambiguity inline without clearing other approvals. The original order file stays on the device.
