@@ -1,0 +1,17 @@
+PLAN.md
+.private/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+node_modules/
+.venv/
+__pycache__/
+dist/
+
+.next/
+*.tsbuildinfo
+next-env.d.ts
+
+predictions.csv

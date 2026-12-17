@@ -1,0 +1,31 @@
+﻿id,message,decision,order_id,size,qty
+01,A01 사이즈 L로 바꿔 주세요,propose,A01,L,2
+02,준호 두 장으로 부탁해요,propose,A02,L,2
+03,A03 M으로 수정,propose,A03,M,3
+04,소라 하나 더 추가요,propose,A04,XL,3
+05,지우 S로요,propose,A05,S,1
+06,A01 한 장 빼 주세요,propose,A01,M,1
+07,A02 XL 두 장으로 변경,propose,A02,XL,2
+08,A03 수량 총 4개로,propose,A03,S,4
+09,소라 사이즈만 M,propose,A04,M,2
+10,A05 세 장 더,propose,A05,M,4
+11,A01 민지 XL 한 장으로,propose,A01,XL,1
+12,준호 라지 대신 스몰,propose,A02,S,1
+13,A03 두 장 줄여줘,propose,A03,S,1
+14,A04 L 사이즈 3장,propose,A04,L,3
+15,지우 수량 5로 변경,propose,A05,M,5
+16,A01 미디엄에서 스몰로,propose,A01,S,2
+17,A02 수량만 2개 늘려줘,propose,A02,L,3
+18,A03 민지 L 2장으로,propose,A03,L,2
+19,소라 1개만 할게요,propose,A04,XL,1
+20,지우 XL로 바꾸고 한 장 추가,propose,A05,XL,2
+21,민지 L로 변경,review,,,
+22,A01 수량 -2,review,,,
+23,A99 두 장으로,review,,,
+24,A02 S로요 | A02 XL로요,review,,,
+25,A05 한 장 더 | A05 한 장 더,review,,,
+26,소라 XXL로,review,,,
+27,A01 준호 세 장으로,review,,,
+28,A03 4장 빼 주세요,review,,,
+29,사이즈 M으로 부탁합니다,review,,,
+30,지우 두 장 아니면 세 장 고민 중,review,,,
