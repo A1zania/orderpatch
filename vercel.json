@@ -1,0 +1,7 @@
+{
+  "build": {
+    "env": {
+      "NEXT_PUBLIC_PUBLIC_DEMO": "1"
+    }
+  }
+}
