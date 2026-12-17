@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { readFileSync } from "node:fs";
 import { parseOrders } from "../lib/csv.ts";
+
+// This file exercises the local workflow even in a public-demo build shell.
+process.env.NEXT_PUBLIC_PUBLIC_DEMO = "0";
+
 test("upload, review, approve, download, undo and network failure", async () => {
   const dom = new JSDOM('<div id="app"></div>', {
     url: "http://127.0.0.1:3217",
@@ -274,4 +278,38 @@ test("KO / EN toggle and English example load and analyze", async () => {
   assert.ok(button("Save approved CSV").disabled);
   assert.ok(button("Save audit report"));
   await close();
+});
+
+test("Freeform and automatic fallback hold an invented ID even when AI confirms the size", async (t) => {
+  const { button, click, type, close } = await mount();
+  t.after(close);
+  await click(button("50건 실전 난장판 시연"));
+  await click(document.querySelector("[role=switch]"));
+  const extracted = [];
+  t.mock.method(globalThis, "fetch", async (_url, { body }) => {
+    const input = JSON.parse(body);
+    if (input.mode === "freeform") {
+      extracted.push(input.rawText);
+      return Response.json({ lines: ["C16 L로 변경"] });
+    }
+    return Response.json([{ size: "L", qty: 1 }]);
+  });
+  for (const [action, raw] of [
+    ["AI 대화 정리 (Freeform → Nexus)", "민지 L로 변경"],
+    ["변경 요청 분석", "C02 L로 변경 부탁드려요\n민지 L로 변경"],
+  ]) {
+    await type(raw);
+    await click(button(action));
+    assert.equal(extracted.at(-1), raw);
+    assert.ok(!document.querySelector('[aria-label="C16 승인"]'));
+    assert.match(
+      document.querySelector("article.warn p")?.textContent ?? "",
+      /민지 L로 변경/,
+    );
+    assert.deepEqual(
+      Array.from(document.querySelectorAll(".ignored li"), (li) => li.textContent),
+      raw.split("\n").slice(0, -1),
+    );
+    assert.ok(button("승인본 CSV 저장").disabled);
+  }
 });

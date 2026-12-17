@@ -21,13 +21,14 @@ import {
   attachRawSource,
   auditReport,
   crossCheck,
+  mentionsOrderId,
   resolveHold,
   type Change,
 } from "../lib/reconcile.ts";
-// Public read-only demo build: auto-loads the chaos scenario and never calls
-// the Nexus route (so a deployment without keys cannot error). Any value other
-// than "1" keeps the original local behavior byte-for-byte.
+// The public walkthrough uses local rules on six messages. The optional
+// 15-line chaos exercise uses a separate copy of the same order sheet.
 const PUBLIC_DEMO = process.env.NEXT_PUBLIC_PUBLIC_DEMO === "1";
+const PUBLIC_DEMO_ORDERS = PUBLIC_DEMO ? parseOrders(CHAOS_CSV) : null;
 const PUBLIC_DEMO_MESSAGES = [
   "[10:03 AM] Alex: C01 change to XL, qty 4",
   "[10:05 AM] Minji: C02 L로 변경",
@@ -67,6 +68,7 @@ const englishMessages: Record<string, string> = {
   "이름과 주문번호 불일치": "Name and order ID do not match",
   "동명이인 · 주문번호 필요": "Duplicate name · order ID required",
   "주문번호 또는 이름 확인": "Check the order ID or name",
+  "원문에 없는 주문번호": "Order ID missing from the original message",
   "사이즈 확인 필요": "Check the size",
   "불완전한 변경 요청": "Incomplete change request",
   "수량 또는 의도 확인": "Check the quantity or intent",
@@ -109,23 +111,24 @@ const EXTENDED_SIZES = ["XS", "XXL", "2XL", "3XL"];
 // (greetings, small talk, links) are surfaced instead of silently dropped.
 function ignoredNonOrderLines(
   source: string,
-  lines: string[],
+  changes: Change[],
   orders: Order[],
 ): string[] {
   const originals = source
     .split(/[\n|]+/)
     .map((s) => s.trim())
     .filter(Boolean);
-  const pool = [...lines];
+  // A recovered duplicate-name hold already accounts for its original line.
+  const pool = changes.map((c) => c.source);
   const ignored: string[] = [];
   for (const line of originals) {
     let idx = pool.findIndex((ex) => ex === line);
     if (idx < 0) {
       const ids = orders
-        .filter((o) => line.includes(o.order_id))
+        .filter((o) => mentionsOrderId(line, o.order_id))
         .map((o) => o.order_id);
       if (ids.length)
-        idx = pool.findIndex((ex) => ids.some((id) => ex.includes(id)));
+        idx = pool.findIndex((ex) => ids.some((id) => mentionsOrderId(ex, id)));
     }
     if (idx < 0) {
       const names = orders
@@ -249,7 +252,6 @@ export default function Page() {
     if (!next.length || next.length > 30)
       throw Error("요청을 1~30건 입력하세요.");
     let rawSource: string | null = null;
-    let ignored: string[] | null = null;
     let nexusMs = 0;
     if (
       allowFreeform &&
@@ -266,7 +268,6 @@ export default function Page() {
       // Keep the user's original text in the textarea; only analyze the
       // normalized lines and remember the original as audit evidence.
       rawSource = source;
-      ignored = ignoredNonOrderLines(source, lines, orders);
       next = analyze(orders, lines.join("\n"));
       if (!next.length || next.length > 30)
         throw Error("요청을 1~30건 입력하세요.");
@@ -289,10 +290,12 @@ export default function Page() {
       if (!res.ok) throw Error(aiFailure);
       next = crossCheck(next, await res.json());
     }
+    if (rawSource !== null) next = attachRawSource(next, rawSource, orders);
     return {
-      changes: rawSource !== null ? attachRawSource(next, rawSource) : next,
+      changes: next,
       nexusMs: Math.round(nexusMs),
-      ignoredLines: ignored,
+      ignoredLines:
+        rawSource !== null ? ignoredNonOrderLines(rawSource, next, orders) : null,
     };
   }
   async function run() {
@@ -329,9 +332,9 @@ export default function Page() {
         throw Error("메시지를 30건 이하로 나눠 주세요.");
       const normalized = lines.join("\n");
       const analyzed = await analyzeText(normalized, false);
-      const next = attachRawSource(analyzed.changes, text);
+      const next = attachRawSource(analyzed.changes, text, orders);
       setChanges(next);
-      setIgnoredLines(ignoredNonOrderLines(text, lines, orders));
+      setIgnoredLines(ignoredNonOrderLines(text, next, orders));
       const totalMs = Math.round(tidyMs + analyzed.nexusMs);
       setNexusMs(totalMs > 0 ? totalMs : null);
       setCompact(true);
@@ -378,9 +381,9 @@ export default function Page() {
   // Public demo starts already loaded and analyzed using local rules only
   // (no network, no AI switch), so it works without any API key.
   useEffect(() => {
-    if (!PUBLIC_DEMO) return;
+    if (!PUBLIC_DEMO_ORDERS) return;
     try {
-      const rows = parseOrders(CHAOS_CSV);
+      const rows = PUBLIC_DEMO_ORDERS;
       const next = analyze(rows, PUBLIC_DEMO_MESSAGES);
       setOrders(rows);
       setFile("50-orders-chaos.csv");
@@ -425,19 +428,15 @@ export default function Page() {
               ? "승인 완료"
               : "검토 대기"),
     );
-  // Public demo: keep the two-Minji card pinned to the top even after clicking C06/C16
-  // so the user can click Approve in place without the card jumping down the list.
-  const isPinnedMinji = (c: Change) =>
-    isMinjiHold(c) ||
-    (file === "50-orders-chaos.csv" &&
-      (c.source.includes("민지 L로 변경") ||
-        c.after?.order_id === "C16" ||
-        c.after?.order_id === "C06"));
-  const orderedIndices = PUBLIC_DEMO
-    ? [...indices].sort(
-        (a, b) =>
-          Number(isPinnedMinji(changes[b])) - Number(isPinnedMinji(changes[a])),
-      )
+  // An uploaded file can have the same name. Only guide the bundled example.
+  const isPublicDemoScenario =
+    orders === PUBLIC_DEMO_ORDERS && text === PUBLIC_DEMO_MESSAGES;
+  // Keep the same card first after choosing a candidate.
+  const minjiIndex = isPublicDemoScenario
+    ? changes.findIndex((c) => c.source.includes("민지 L로 변경"))
+    : -1;
+  const orderedIndices = indices.includes(minjiIndex)
+    ? [minjiIndex, ...indices.filter((i) => i !== minjiIndex)]
     : indices;
   function resolve(i: number, orderId: string) {
     const next = resolveHold(orders, changes, i, orderId);
@@ -519,7 +518,7 @@ export default function Page() {
             </div>
             <a href="/orders.csv" download>
               <Download />
-              {tr("CSV 양식 받기", "Download CSV template")}
+              <span>{tr("CSV 양식 받기", "Download CSV template")}</span>
             </a>
           </div>
         </div>
@@ -829,30 +828,44 @@ export default function Page() {
               </div>
             ) : (
               <>
-                {PUBLIC_DEMO && file === "50-orders-chaos.csv" && (
+                {isPublicDemoScenario && (
                   <div className="demo-guide">
                     <strong>
                       {tr(
-                        "민지가 두 명입니다. 잘못 고르면 티셔츠 세 장이 엉뚱한 사이즈로 제작됩니다.",
-                        "Two Minjis. Pick the wrong one and three shirts get the wrong size.",
+                        "민지가 두 명입니다. 한 명은 세 장, 다른 한 명은 한 장을 주문했어요.",
+                        "Two customers named Minji. One ordered three shirts, the other just one.",
                       )}
                     </strong>
                     <p>
                       {tr(
-                        "OrderPatch는 확인하고 승인할 때까지 변경을 보류합니다. (50건 주문 중 5건 즉시 제안 · 동명이인 1건 자동 차단)",
-                        "OrderPatch holds the change until you confirm and approve it. (50 orders · 5 ready to approve · 1 risky edit held)",
+                        `주문 ${orders.length}건 · 메시지 ${count}건 · 검토 대기 ${totals[1]}건 · 보류 ${held}건 · 승인 ${approved.length}건`,
+                        `${orders.length} orders · ${count} messages · ${totals[1]} ready to approve · ${held} on hold · ${approved.length} approved`,
                       )}
                     </p>
                     <div className="demo-steps">
-                      <span>
-                        {tr("① 아래 민지 카드에서 C16 클릭", "① Click C16 on the Minji card")}
-                      </span>
-                      <span>
-                        {tr("② 승인 클릭", "② Click Approve")}
-                      </span>
-                      <span>
-                        {tr("③ 하단 CSV 저장 (49건 원본 보존)", "③ Save CSV (49 rows untouched)")}
-                      </span>
+                      {approved.length > 0 ? (
+                        <span>
+                          {tr(
+                            `승인본 CSV 저장 · 원본 ${preservedRows}행 보존`,
+                            `Save approved CSV · ${preservedRows} rows unchanged`,
+                          )}
+                        </span>
+                      ) : changes[minjiIndex]?.after?.order_id === "C06" ? (
+                        <span>
+                          {tr(
+                            "C06을 선택했습니다. 승인 전에 주문번호를 다시 확인하세요.",
+                            "You selected C06. Check the order ID before approving.",
+                          )}
+                        </span>
+                      ) : (
+                        <>
+                          <span>{tr("① C16 선택", "① Select C16")}</span>
+                          <span>{tr("② C16만 승인", "② Approve only C16")}</span>
+                          <span>
+                            {tr("③ CSV 저장 · 49행 보존", "③ Save CSV · 49 rows unchanged")}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
                 )}
@@ -915,11 +928,11 @@ export default function Page() {
                                 <CircleAlert />
                                 {localize(c.reason, lang)}
                               </div>
-                              {PUBLIC_DEMO && isMinjiHold(c) && (
+                              {isPublicDemoScenario && isMinjiHold(c) && (
                                 <p className="demo-note">
                                   {tr(
-                                    "민지가 두 명이라 자동 보류했습니다. 본인 확인 후 C16(XL·1장)을 눌러 보세요.",
-                                    "Two customers named Minji. We stopped this change. Imagine Minji confirmed C16 (XL · 1p).",
+                                    "민지 님이 C16이라고 확인해 줬다고 가정해 보세요. 선택 후에도 승인 전까지 주문은 그대로입니다.",
+                                    "Suppose Minji confirms C16. Selecting it lets you review the change before approval.",
                                   )}
                                 </p>
                               )}

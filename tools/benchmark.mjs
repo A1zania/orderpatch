@@ -149,7 +149,7 @@ async function runHybrid() {
   const ms = Math.round(performance.now() - started);
   // Same pipeline as the app: deterministic analyze + raw-source safety net.
   const analyzed = analyze(orders, lines.join("\n"));
-  const changes = attachRawSource(analyzed, CHAOS_MESSAGES);
+  const changes = attachRawSource(analyzed, CHAOS_MESSAGES, orders);
   return { changes, ms, extractedLines: lines.length };
 }
 

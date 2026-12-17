@@ -531,6 +531,93 @@ test("freeform raw guard keeps clean source changes", () => {
   );
 });
 
+const minjiDupOrders = parseOrders(
+  "order_id,name,size,qty\nC06,민지,M,3\nC16,민지,XL,1",
+);
+test("freeform invented order ID is held with duplicate-name candidates", () => {
+  // The AI normalized the name-only "민지 L로 변경" into "C16 L로 변경",
+  // inventing an explicit order ID that the source never contained.
+  const c = analyze(minjiDupOrders, "C16 L로 변경");
+  assert.equal(c[0].reason, "");
+  assert.equal(c[0].after.order_id, "C16");
+  const guarded = attachRawSource(c, "민지 L로 변경", minjiDupOrders);
+  assert.equal(guarded[0].after, undefined);
+  assert.equal(guarded[0].reason, "동명이인 · 주문번호 필요");
+  assert.deepEqual(guarded[0].candidates, ["C06", "C16"]);
+  // Original evidence is preserved verbatim.
+  assert.equal(guarded[0].rawSource, "민지 L로 변경");
+  assert.equal(guarded[0].source, "민지 L로 변경");
+  assert.deepEqual(applyOrders(minjiDupOrders, guarded, [0]), minjiDupOrders);
+  // A deliberate human choice still resolves the hold into a real proposal.
+  const resolved = resolveHold(minjiDupOrders, guarded, 0, "C16");
+  assert.equal(resolved.reason, "");
+  assert.equal(resolved.after.order_id, "C16");
+  assert.deepEqual(
+    { size: resolved.after.size, qty: resolved.after.qty },
+    { size: "L", qty: 1 },
+  );
+});
+
+test("freeform explicit order ID in the raw source is preserved", () => {
+  const c = analyze(minjiDupOrders, "C16 L로 변경");
+  const kept = attachRawSource(c, "C16 L로 변경", minjiDupOrders);
+  assert.equal(kept[0].reason, "");
+  assert.equal(kept[0].after.order_id, "C16");
+});
+
+test("freeform unique name-only request is preserved without an order ID", () => {
+  // Alex is unique in fullSizeOrders; a name-only normalized line must not be
+  // mistaken for an invented ID.
+  const c = analyze(fullSizeOrders, "Alex change to XL");
+  assert.equal(c[0].reason, "");
+  assert.equal(c[0].after.order_id, "A02");
+  const kept = attachRawSource(c, "Alex change to XL", fullSizeOrders);
+  assert.equal(kept[0].reason, "");
+  assert.equal(kept[0].after.order_id, "A02");
+});
+
+test("ID matching is token-bound, never a substring", () => {
+  const subOrders = parseOrders(
+    "order_id,name,size,qty\nA1,민지,M,2\nA12,준호,S,1",
+  );
+  // A valid explicit "A12" request resolves to A12 (never confused with "A1").
+  const c = analyze(subOrders, "A12 L로 변경");
+  assert.equal(c[0].reason, "");
+  assert.equal(c[0].after.order_id, "A12");
+  // The raw source "A12 L로 변경" keeps the A12 proposal (no invented ID),
+  // and must NOT be treated as mentioning "A1".
+  const kept = attachRawSource(c, "A12 L로 변경", subOrders);
+  assert.equal(kept[0].reason, "");
+  assert.equal(kept[0].after.order_id, "A12");
+  // A raw line for a different order ("A12") never satisfies an "A1" proposal:
+  // "A1" must not match inside "A12".
+  const a1 = analyze(subOrders, "A1 L로 변경");
+  const guarded = attachRawSource(a1, "A12 L로 변경", subOrders);
+  assert.equal(guarded[0].after, undefined);
+});
+
+test("missing or partial ID evidence blocks export even without the order sheet", () => {
+  const change = analyze(minjiDupOrders, "C16 L");
+  for (const raw of ["", "민지 L", "C16-A L", "C16_A L", "XC16 L", "C160 L"]) {
+    const held = attachRawSource(change, raw);
+    assert.equal(held[0].reason, "원문에 없는 주문번호", raw);
+    assert.deepEqual(applyOrders(minjiDupOrders, held, [0]), minjiDupOrders);
+  }
+  const [valid] = attachRawSource(change, "C16->L\nC16-A 취소");
+  assert.equal(valid.after?.order_id, "C16");
+});
+
+test("quantities and timestamps cannot supply a missing numeric order ID", () => {
+  const rows = parseOrders("order_id,name,size,qty\n3,민지,XL,1\n4,민지,M,3");
+  const change = analyze(rows, "3 L");
+  for (const raw of ["민지 L 3장", "민지 L qty 3", "[3:15 PM] Kim: 민지 L"]) {
+    const [held] = attachRawSource(change, raw, rows);
+    assert.equal(held.after, undefined, raw);
+  }
+  const [valid] = attachRawSource(change, "[3:15 PM] Kim: 3 L", rows);
+  assert.equal(valid.after?.order_id, "3");
+});
+
 test("legacy 4-column CSV export stays byte-identical", () => {
   const legacyOut = toCSV(orders);
   assert.equal(legacyOut.charCodeAt(0), 0xfeff);

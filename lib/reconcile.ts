@@ -316,14 +316,14 @@ export function applyOrders(
 // True when a request line itself points at this order ID (token boundary), so
 // held cancellation lines like "A03 취소" count as same-order conflicts even
 // though the deterministic engine never produced a proposal ("after") for them.
-function mentionsOrderId(
+export function mentionsOrderId(
   text: string | undefined,
   id: string,
 ): boolean {
-  if (!text || !id) return false;
+  if (!id || !text?.includes(id)) return false;
   const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(
-    `(^|[^A-Za-z0-9])${escaped}(?=[^A-Za-z0-9]|$)`,
+    `(^|[^A-Za-z0-9_-])${escaped}(?=->|[^A-Za-z0-9_-]|$)`,
   ).test(text);
 }
 // Re-runs a held (ambiguous name) request against a chosen candidate order ID,
@@ -465,9 +465,29 @@ const RISKY_RAW_KO = /취소|말고|바꾸지|보류/;
 function riskyRawSource(text: string): boolean {
   return RISKY_RAW_EN.test(text) || RISKY_RAW_KO.test(text);
 }
-export function guardRawSource(changes: Change[]): Change[] {
+// True when the AI-normalized line introduces an explicit order ID that the
+// original pasted message never contained (raw "민지 L로 변경" normalized to
+// "C16 L로 변경"): the model guessed a disambiguation it was not given.
+function inventedOrderId(
+  source: string,
+  rawLines: string[],
+  order: Order,
+): boolean {
+  const id = order.order_id;
+  // A unique name or a deliberate candidate selection can resolve to an ID
+  // without the model ever having written it.
+  if (!startsWithEntity(preprocess(source, [order]), id)) return false;
+  // A quantity, time or size token is not evidence of an order number.
+  const ambiguous = /^(?:\d+|XS|S|M|L|XL|XXL|[23]XL)$/i.test(id);
+  return !rawLines.some((line) =>
+    ambiguous
+      ? startsWithEntity(preprocess(line, [order]), id)
+      : mentionsOrderId(line, id),
+  );
+}
+export function guardRawSource(changes: Change[], orders?: Order[]): Change[] {
   return changes.map((c) => {
-    if (!c.after || !c.rawSource) return c;
+    if (!c.after || c.rawSource === undefined) return c;
     const lines = c.rawSource
       .split(/[\r\n]+/)
       .map((l) => l.trim())
@@ -475,20 +495,34 @@ export function guardRawSource(changes: Change[]): Change[] {
     const id = c.after.order_id;
     const name = c.after.name;
     // For a whole-thread fallback, only inspect lines that mention this order.
+    // IDs match at token boundaries so "C1" never claims a "C16" line.
     const relevant = lines.filter(
-      (l) => l.includes(id) || (!!name && l.includes(name)),
+      (l) => mentionsOrderId(l, id) || (!!name && l.includes(name)),
     );
     const text = relevant.length
       ? relevant.join("\n")
       : lines.length === 1
         ? lines[0]
         : "";
-    if (!text || !riskyRawSource(text)) return c;
+    if (text && riskyRawSource(text))
+      return {
+        source: c.source,
+        rawSource: c.rawSource,
+        reason: "원문 취소·불확실 표현 감지",
+        ...(c.target ? { target: c.target } : {}),
+      };
+    if (!inventedOrderId(c.source, lines, c.after)) return c;
+    // Recover candidates from a single original request, never from an
+    // unrelated duplicate-name hold in a whole-thread fallback.
+    if (orders && lines.length === 1) {
+      const [hold] = analyze(orders, lines[0]);
+      if (hold?.candidates?.includes(id))
+        return { ...hold, rawSource: c.rawSource };
+    }
     return {
       source: c.source,
       rawSource: c.rawSource,
-      reason: "원문 취소·불확실 표현 감지",
-      ...(c.target ? { target: c.target } : {}),
+      reason: "원문에 없는 주문번호",
     };
   });
 }
@@ -498,7 +532,11 @@ export function guardRawSource(changes: Change[]): Change[] {
 // match the same order (by order_id or name), every one of them is collected —
 // so a follow-up cancellation line ("A03 XL\nA03 취소") can never be dropped
 // just because the AI only extracted the first line.
-export function attachRawSource(changes: Change[], raw: string): Change[] {
+export function attachRawSource(
+  changes: Change[],
+  raw: string,
+  orders?: Order[],
+): Change[] {
   const lines = raw
     .split(/[\n|]+/)
     .map((line) => line.trim())
@@ -506,12 +544,14 @@ export function attachRawSource(changes: Change[], raw: string): Change[] {
   const mapped = changes.map((c) => {
     const id = c.after?.order_id ?? c.target;
     const name = c.after?.name ?? c.before?.name;
+    // IDs match at token boundaries so "C1" never claims a "C16" line.
     const matched = lines.filter(
       (line) =>
-        (!!id && line.includes(id)) || (!!name && line.includes(name)),
+        (!!id && mentionsOrderId(line, id)) ||
+        (!!name && line.includes(name)),
     );
     const hit = matched.length ? matched.join("\n") : raw.trim();
     return { ...c, rawSource: hit };
   });
-  return guardRawSource(mapped);
+  return guardRawSource(mapped, orders);
 }

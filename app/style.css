@@ -327,6 +327,11 @@ h1 {
   align-items: center;
   gap: 14px;
 }
+/* Keep the language switch in place when the download label changes. */
+.bar-right a {
+  width: 190px;
+  justify-content: flex-end;
+}
 .lang {
   display: flex;
   align-items: center;
@@ -908,8 +913,7 @@ footer {
   display: flex;
   align-items: baseline;
   gap: 6px;
-  flex: 1 1 96px;
-  min-width: 0;
+  flex: 1 0 auto;
   font-size: 13px;
   font-weight: 550;
   color: var(--muted);
@@ -1112,6 +1116,10 @@ main {
     padding: 12px 0 max(12px, env(safe-area-inset-bottom));
     border-top: 1px solid var(--line);
   }
+  /* Leave room for review before there is anything to export. */
+  footer:has(.primary:disabled) {
+    position: static;
+  }
   .finalize-summary {
     padding: 6px 10px;
     gap: 2px 8px;
@@ -1143,6 +1151,23 @@ main {
   }
 }
 @media (max-width: 520px) {
+  .bar a {
+    width: 44px;
+    justify-content: center;
+  }
+  .bar a span {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  article.warn:has(.candidates) {
+    grid-template-columns: 1fr;
+  }
+  article.warn:has(.candidates) .hold {
+    justify-self: start;
+  }
   section,
   .review,
   details {
@@ -1223,9 +1248,6 @@ main {
   }
   .title p {
     max-width: 320px;
-  }
-  .bar a {
-    font-size: 13px;
   }
   .bar-right {
     gap: 8px;
@@ -1504,7 +1526,7 @@ article:has(.reason) {
   flex-wrap: nowrap;
 }
 .bar .brand,
-.bar .actions,
+.bar-right,
 .lang,
 .lang button {
   white-space: nowrap;
