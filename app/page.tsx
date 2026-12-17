@@ -831,8 +831,8 @@ export default function Page() {
                     </strong>
                     <p>
                       {tr(
-                        "OrderPatch는 확인하고 승인할 때까지 변경을 보류합니다. (50건 주문 + 카톡 15건 자동 로드됨)",
-                        "OrderPatch holds the change until you confirm and approve it. (50 orders + 15 chat edits loaded)",
+                        "OrderPatch는 확인하고 승인할 때까지 변경을 보류합니다. (50건 주문 중 5건 즉시 제안 · 동명이인 1건 자동 차단)",
+                        "OrderPatch holds the change until you confirm and approve it. (50 orders · 5 ready to approve · 1 risky edit held)",
                       )}
                     </p>
                     <div className="demo-steps">
