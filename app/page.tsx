@@ -814,6 +814,33 @@ export default function Page() {
               </div>
             ) : (
               <>
+                {PUBLIC_DEMO && (
+                  <div className="demo-guide">
+                    <strong>
+                      {tr(
+                        "10초 체험 가이드 — 단체 주문 실수 방지 도구",
+                        "Try in 10 seconds — Stop wrong order edits",
+                      )}
+                    </strong>
+                    <p>
+                      {tr(
+                        "50건 주문표에 카톡 수정 요청 15개가 들어온 상황입니다. 동명이인·취소 요청은 자동 보류됩니다.",
+                        "50 group orders + 15 last-minute chat messages are loaded. Duplicate names & cancels are held automatically.",
+                      )}
+                    </p>
+                    <div className="demo-steps">
+                      <span>
+                        {tr("① 아래 민지 카드에서 C16 클릭", "① Click C16 on the Minji card")}
+                      </span>
+                      <span>
+                        {tr("② 승인 클릭", "② Click Approve")}
+                      </span>
+                      <span>
+                        {tr("③ 하단 CSV 저장 (49건 원본 보존)", "③ Save CSV (49 rows untouched)")}
+                      </span>
+                    </div>
+                  </div>
+                )}
                 <div className="filters">
                   {tabs.map((t, i) => (
                     <button
