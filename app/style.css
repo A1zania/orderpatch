@@ -1498,3 +1498,39 @@ article:has(.reason) {
   font-weight: 650;
   color: #046c4e;
 }
+
+/* Mobile stability: prevent layout jump when toggling KO / EN */
+.bar {
+  flex-wrap: nowrap;
+}
+.bar .brand,
+.bar .actions,
+.lang,
+.lang button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.lang button {
+  min-width: 40px;
+  padding: 0 10px;
+}
+@media (max-width: 640px) {
+  .bar a {
+    font-size: 12.5px;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+  .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .filters button {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .candidates {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+}

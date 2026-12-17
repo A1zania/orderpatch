@@ -909,31 +909,46 @@ export default function Page() {
                               </div>
                               {PUBLIC_DEMO && isMinjiHold(c) && (
                                 <p className="demo-note">
-                                  Two customers named Minji. We stopped this
-                                  change. Imagine Minji confirmed C16.
+                                  {tr(
+                                    "민지가 두 명이라 자동 보류했습니다. 본인 확인 후 C16(XL·1장)을 눌러 보세요.",
+                                    "Two customers named Minji. We stopped this change. Imagine Minji confirmed C16 (XL · 1p).",
+                                  )}
                                 </p>
                               )}
                               {!!c.candidates?.length && (
                                 <div className="candidates">
                                   <span>
-                                    {tr(
-                                      "후보 주문번호",
-                                      "Candidate order IDs",
-                                    )}
+                                    {PUBLIC_DEMO
+                                      ? tr(
+                                          "누구의 주문인가요?",
+                                          "Which order is it?",
+                                        )
+                                      : tr(
+                                          "후보 주문번호",
+                                          "Candidate order IDs",
+                                        )}
                                   </span>
-                                  {c.candidates.map((id) => (
-                                    <button
-                                      key={id}
-                                      type="button"
-                                      aria-label={tr(
-                                        id + " 후보로 전환",
-                                        id + " switch to candidate",
-                                      )}
-                                      onClick={() => resolve(i, id)}
-                                    >
-                                      {id}
-                                    </button>
-                                  ))}
+                                  {c.candidates.map((id) => {
+                                    const cand = PUBLIC_DEMO
+                                      ? orders.find((o) => o.order_id === id)
+                                      : undefined;
+                                    return (
+                                      <button
+                                        key={id}
+                                        type="button"
+                                        aria-label={tr(
+                                          id + " 후보로 전환",
+                                          id + " switch to candidate",
+                                        )}
+                                        onClick={() => resolve(i, id)}
+                                      >
+                                        {id}
+                                        {cand
+                                          ? ` (${cand.size}·${cand.qty}${tr("장", "p")})`
+                                          : ""}
+                                      </button>
+                                    );
+                                  })}
                                 </div>
                               )}
                             </>
