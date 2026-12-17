@@ -417,11 +417,18 @@ export default function Page() {
               ? "승인 완료"
               : "검토 대기"),
     );
-  // Public demo: float the two-Minji hold card to the top of the review list.
+  // Public demo: keep the two-Minji card pinned to the top even after clicking C06/C16
+  // so the user can click Approve in place without the card jumping down the list.
+  const isPinnedMinji = (c: Change) =>
+    isMinjiHold(c) ||
+    (file === "50-orders-chaos.csv" &&
+      (c.source.includes("민지 L로 변경") ||
+        c.after?.order_id === "C16" ||
+        c.after?.order_id === "C06"));
   const orderedIndices = PUBLIC_DEMO
     ? [...indices].sort(
         (a, b) =>
-          Number(isMinjiHold(changes[b])) - Number(isMinjiHold(changes[a])),
+          Number(isPinnedMinji(changes[b])) - Number(isPinnedMinji(changes[a])),
       )
     : indices;
   function resolve(i: number, orderId: string) {
