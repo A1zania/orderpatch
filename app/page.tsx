@@ -818,14 +818,14 @@ export default function Page() {
                   <div className="demo-guide">
                     <strong>
                       {tr(
-                        "10초 체험 가이드 — 단체 주문 실수 방지 도구",
-                        "Try in 10 seconds — Stop wrong order edits",
+                        "민지가 두 명입니다. 잘못 고르면 티셔츠 세 장이 엉뚱한 사이즈로 제작됩니다.",
+                        "Two Minjis. Pick the wrong one and three shirts get the wrong size.",
                       )}
                     </strong>
                     <p>
                       {tr(
-                        "50건 주문표에 카톡 수정 요청 15개가 들어온 상황입니다. 동명이인·취소 요청은 자동 보류됩니다.",
-                        "50 group orders + 15 last-minute chat messages are loaded. Duplicate names & cancels are held automatically.",
+                        "OrderPatch는 확인하고 승인할 때까지 변경을 보류합니다. (50건 주문 + 카톡 15건 자동 로드됨)",
+                        "OrderPatch holds the change until you confirm and approve it. (50 orders + 15 chat edits loaded)",
                       )}
                     </p>
                     <div className="demo-steps">
