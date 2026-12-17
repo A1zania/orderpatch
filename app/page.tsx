@@ -814,7 +814,7 @@ export default function Page() {
               </div>
             ) : (
               <>
-                {PUBLIC_DEMO && (
+                {PUBLIC_DEMO && file === "50-orders-chaos.csv" && (
                   <div className="demo-guide">
                     <strong>
                       {tr(
